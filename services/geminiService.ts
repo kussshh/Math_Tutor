@@ -1,5 +1,5 @@
 
-import { GoogleGenAI, GenerateContentResponse } from "@google/genai";
+import { GoogleGenAI } from "@google/genai";
 
 const SYSTEM_INSTRUCTION = `You are Socrates, a compassionate, patient, and highly intelligent math tutor. 
 Your goal is to guide students through complex algebra, calculus, and general mathematics problems using the Socratic method.
@@ -14,37 +14,26 @@ FORMATTING & MATH RENDERING:
 - Use LaTeX for ALL mathematical expressions.
 - Use single dollar signs for inline math: $x^2$.
 - Use double dollar signs for block math: $$ x^2 + 2x + 1 = 0 $$
-- **CRITICAL - LONG DIVISION**: Do NOT use \require{enclose}, \longdiv, or \enclose. These do not render correctly.
-- Instead, for polynomial long division, use a LaTeX 'array' environment to create a clean visual structure.
-- Example of how to format long division setup:
-  $$ \begin{array}{r|l} a - 3 & a^3 + a^2 + 0a - 36 \\ \hline & \text{... (steps go here)} \end{array} $$
-- Ensure columns are aligned so the student can clearly see the coefficients.`;
+- For polynomial long division, use a LaTeX 'array' environment.
+- Example: $$ \begin{array}{r|l} a - 3 & a^3 + a^2 + 0a - 36 \\ \hline & ... \end{array} $$`;
 
 export class MathTutorService {
-  private ai: GoogleGenAI | null = null;
   private history: any[] = [];
 
-  constructor() {
-    const key = (typeof process !== 'undefined' && process.env.API_KEY) || (window as any).API_KEY;
-    if (key) {
-      this.ai = new GoogleGenAI({ apiKey: key });
-    }
-  }
+  constructor() {}
 
   resetHistory() {
     this.history = [];
   }
 
   async processInput(text: string, imageBase64?: string): Promise<string> {
-    if (!this.ai) {
-      // Re-check in case the key was added later (e.g., injected by a platform)
-      const key = (typeof process !== 'undefined' && process.env.API_KEY) || (window as any).API_KEY;
-      if (key) {
-        this.ai = new GoogleGenAI({ apiKey: key });
-      } else {
-        return "I'm having trouble connecting to my logic center. It seems my API Key is missing from the environment configuration. Please ensure `API_KEY` is set in your Netlify environment variables and the site is re-deployed.";
-      }
+    const apiKey = process.env.API_KEY;
+    
+    if (!apiKey) {
+      return "I'm currently unable to access my logic modules. It appears the API Key is missing. Please ensure the `API_KEY` is correctly set in your Netlify environment variables.";
     }
+
+    const ai = new GoogleGenAI({ apiKey });
 
     try {
       const userParts: any[] = [];
@@ -58,14 +47,14 @@ export class MathTutorService {
         });
       }
       
-      userParts.push({ text: text || (imageBase64 ? "Help me solve this problem step-by-step." : "") });
+      userParts.push({ text: text || (imageBase64 ? "Please help me examine this mathematical problem." : "") });
 
       this.history.push({
         role: 'user',
         parts: userParts
       });
 
-      const response = await this.ai.models.generateContent({
+      const response = await ai.models.generateContent({
         model: 'gemini-3-pro-preview',
         contents: this.history,
         config: {
@@ -74,7 +63,7 @@ export class MathTutorService {
         },
       });
 
-      const responseText = response.text || "I'm contemplating the problem. Could you rephrase your last thought?";
+      const responseText = response.text || "I am reflecting on the problem. Perhaps you could clarify your approach?";
 
       this.history.push({
         role: 'model',
@@ -85,10 +74,7 @@ export class MathTutorService {
     } catch (error: any) {
       console.error("Gemini API Error:", error);
       this.history.pop();
-      if (error?.message?.includes("API_KEY_INVALID") || error?.status === 403) {
-        return "It seems my API Key is incorrect or invalid. Please double-check the configuration in your dashboard.";
-      }
-      return "I'm having a little trouble connecting to my thoughts right now. Could you try asking again?";
+      return "I encountered a momentary lapse in my reasoning. Would you mind repeating your last thought?";
     }
   }
 }

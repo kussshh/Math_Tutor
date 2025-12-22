@@ -1,8 +1,8 @@
 
 import React, { useState, useRef, useEffect } from 'react';
-import { Message } from './types';
-import { tutorService } from './services/geminiService';
-import MessageBubble from './components/MessageBubble';
+import { Message } from './types.ts';
+import { tutorService } from './services/geminiService.ts';
+import MessageBubble from './components/MessageBubble.tsx';
 
 const App: React.FC = () => {
   const [messages, setMessages] = useState<Message[]>([

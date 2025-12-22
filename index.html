@@ -27,16 +27,25 @@
         .prose p {
             margin-bottom: 1rem;
         }
+        #root:empty {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            color: #64748b;
+            font-style: italic;
+        }
     </style>
     <script>
-        // Safety shim for browser environments where process.env is not defined
+        // Safety shim for process.env
         window.process = window.process || { env: {} };
     </script>
 <script type="importmap">
 {
   "imports": {
-    "react": "https://esm.sh/react@19.2.3",
-    "react-dom": "https://esm.sh/react-dom@19.2.3",
+    "react": "https://esm.sh/react@19.0.0",
+    "react-dom": "https://esm.sh/react-dom@19.0.0",
+    "react-dom/client": "https://esm.sh/react-dom@19.0.0/client",
     "react-markdown": "https://esm.sh/react-markdown@9.0.1?bundle",
     "remark-math": "https://esm.sh/remark-math@6.0.0?bundle",
     "rehype-katex": "https://esm.sh/rehype-katex@7.0.0?bundle",
@@ -49,8 +58,11 @@
 </script>
 </head>
 <body>
-    <div id="root"></div>
-    <!-- This is the critical missing piece: -->
-    <script type="module" src="./index.tsx"></script>
+    <div id="root">
+        <div class="flex flex-col items-center">
+            <div class="w-10 h-10 border-4 border-indigo-600 border-t-transparent rounded-full animate-spin mb-4"></div>
+            <p class="font-serif animate-pulse text-indigo-900 text-lg">Socrates is preparing his lessons...</p>
+        </div>
+    </div>
 </body>
 </html>
