@@ -18,15 +18,17 @@ FORMATTING & MATH RENDERING:
 - Instead, for polynomial long division, use a LaTeX 'array' environment to create a clean visual structure.
 - Example of how to format long division setup:
   $$ \begin{array}{r|l} a - 3 & a^3 + a^2 + 0a - 36 \\ \hline & \text{... (steps go here)} \end{array} $$
-- Ensure columns are aligned so the student can clearly see the coefficients.
-- If the student is confused by formatting, apologize briefly and try a simpler text-based visual representation alongside the math.`;
+- Ensure columns are aligned so the student can clearly see the coefficients.`;
 
 export class MathTutorService {
-  private ai: GoogleGenAI;
+  private ai: GoogleGenAI | null = null;
   private history: any[] = [];
 
   constructor() {
-    this.ai = new GoogleGenAI({ apiKey: process.env.API_KEY || '' });
+    const key = (typeof process !== 'undefined' && process.env.API_KEY) || (window as any).API_KEY;
+    if (key) {
+      this.ai = new GoogleGenAI({ apiKey: key });
+    }
   }
 
   resetHistory() {
@@ -34,6 +36,16 @@ export class MathTutorService {
   }
 
   async processInput(text: string, imageBase64?: string): Promise<string> {
+    if (!this.ai) {
+      // Re-check in case the key was added later (e.g., injected by a platform)
+      const key = (typeof process !== 'undefined' && process.env.API_KEY) || (window as any).API_KEY;
+      if (key) {
+        this.ai = new GoogleGenAI({ apiKey: key });
+      } else {
+        return "I'm having trouble connecting to my logic center. It seems my API Key is missing from the environment configuration. Please ensure `API_KEY` is set in your Netlify environment variables and the site is re-deployed.";
+      }
+    }
+
     try {
       const userParts: any[] = [];
       
@@ -53,9 +65,8 @@ export class MathTutorService {
         parts: userParts
       });
 
-      const model = 'gemini-3-pro-preview';
       const response = await this.ai.models.generateContent({
-        model,
+        model: 'gemini-3-pro-preview',
         contents: this.history,
         config: {
           systemInstruction: SYSTEM_INSTRUCTION,
@@ -71,13 +82,13 @@ export class MathTutorService {
       });
 
       return responseText;
-    } catch (error) {
+    } catch (error: any) {
       console.error("Gemini API Error:", error);
       this.history.pop();
-      if (error instanceof Error && error.message.includes("Requested entity was not found")) {
-        return "I've lost my train of thought. Let's try selecting the API key again or refreshing.";
+      if (error?.message?.includes("API_KEY_INVALID") || error?.status === 403) {
+        return "It seems my API Key is incorrect or invalid. Please double-check the configuration in your dashboard.";
       }
-      return "I'm having a little trouble connecting to my thoughts. Could you try asking again?";
+      return "I'm having a little trouble connecting to my thoughts right now. Could you try asking again?";
     }
   }
 }
