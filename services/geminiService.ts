@@ -1,4 +1,3 @@
-
 import { GoogleGenAI } from "@google/genai";
 
 const SYSTEM_INSTRUCTION = `You are Socrates, a compassionate, patient, and highly intelligent math tutor. 
@@ -16,7 +15,7 @@ FORMATTING & MATH RENDERING:
 - Use single dollar signs for inline math: $x^2$.
 - Use double dollar signs for block math: $$ x^2 + 2x + 1 = 0 $$
 - For polynomial long division or complex fractions, use LaTeX environments for clarity.
-- Ensure all text is compassionate and encouraging.`;
+- Always use a calm, encouraging tone. Avoid being condescending.`;
 
 export class MathTutorService {
   private history: any[] = [];
@@ -28,13 +27,15 @@ export class MathTutorService {
   }
 
   async processInput(text: string, imageBase64?: string): Promise<string> {
-    // Always initialize a new instance to ensure the most current environment state
+    // Initialize a new instance per request to ensure we use the latest injected API key.
+    // Use gemini-3-pro-preview for complex reasoning tasks.
     const ai = new GoogleGenAI({ apiKey: process.env.API_KEY || '' });
 
     try {
       const userParts: any[] = [];
       
       if (imageBase64) {
+        // Extract base64 data correctly
         const base64Data = imageBase64.includes(',') ? imageBase64.split(',')[1] : imageBase64;
         userParts.push({
           inlineData: {
@@ -47,29 +48,28 @@ export class MathTutorService {
       const promptText = text || (imageBase64 ? "I've uploaded a photo of a math problem. Can you help me work through it?" : "I'm ready to learn.");
       userParts.push({ text: promptText });
 
-      // Add user turn to local history
-      const userTurn = { role: 'user', parts: userParts };
-      const conversationHistory = [...this.history, userTurn];
+      const currentTurn = { role: 'user', parts: userParts };
+      const contents = [...this.history, currentTurn];
 
       const response = await ai.models.generateContent({
         model: 'gemini-3-pro-preview',
-        contents: conversationHistory,
+        contents,
         config: {
           systemInstruction: SYSTEM_INSTRUCTION,
-          thinkingConfig: { thinkingBudget: 24000 },
+          thinkingConfig: { thinkingBudget: 24000 }, // Max thinking for complex math reasoning
         },
       });
 
-      const responseText = response.text || "I am reflecting on the problem. Perhaps you could clarify your approach?";
+      const responseText = response.text || "I am pondering this problem. Could you share your perspective on the first step?";
 
-      // Update history with the confirmed turn
-      this.history.push(userTurn);
+      // Add only successful turns to history
+      this.history.push(currentTurn);
       this.history.push({ role: 'model', parts: [{ text: responseText }] });
 
       return responseText;
     } catch (error: any) {
       console.error("Gemini API Error:", error);
-      return `I encountered a momentary lapse in my reasoning: ${error.message || 'Unexpected disruption'}. Would you mind sharing your last thought again?`;
+      return `I seem to have lost my train of thought. ${error.message || 'The connection was interrupted'}. Would you mind repeating that?`;
     }
   }
 }
