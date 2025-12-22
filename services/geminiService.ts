@@ -26,11 +26,16 @@ export class MathTutorService {
     this.history = [];
   }
 
+  private getApiKey(): string | undefined {
+    // Check process.env (Netlify/Node) or window (Browser shim)
+    return (window.process?.env?.API_KEY) || (typeof process !== 'undefined' ? process.env.API_KEY : undefined);
+  }
+
   async processInput(text: string, imageBase64?: string): Promise<string> {
-    const apiKey = process.env.API_KEY;
+    const apiKey = this.getApiKey();
     
     if (!apiKey) {
-      return "I'm currently unable to access my logic modules. It appears the API Key is missing. Please ensure the `API_KEY` is correctly set in your Netlify environment variables.";
+      return "I'm currently unable to access my logic modules. It appears the API Key is missing. Please ensure the `API_KEY` is correctly set in your Netlify environment variables and the site is re-deployed.";
     }
 
     const ai = new GoogleGenAI({ apiKey });
@@ -74,7 +79,7 @@ export class MathTutorService {
     } catch (error: any) {
       console.error("Gemini API Error:", error);
       this.history.pop();
-      return "I encountered a momentary lapse in my reasoning. Would you mind repeating your last thought?";
+      return `I encountered a momentary lapse in my reasoning: ${error.message || 'Unknown error'}. Would you mind repeating your last thought?`;
     }
   }
 }
