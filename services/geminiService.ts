@@ -9,13 +9,14 @@ CORE PHILOSOPHY:
 2. Maintain context of the entire conversation. 
 3. Walk the student through ONLY the next logical step.
 4. End every response with a specific, encouraging question.
+5. If an image is provided, identify the math problem and ask the user to explain their initial thoughts or the first step.
 
 FORMATTING & MATH RENDERING:
 - Use LaTeX for ALL mathematical expressions.
 - Use single dollar signs for inline math: $x^2$.
 - Use double dollar signs for block math: $$ x^2 + 2x + 1 = 0 $$
-- For polynomial long division, use a LaTeX 'array' environment.
-- Example: $$ \begin{array}{r|l} a - 3 & a^3 + a^2 + 0a - 36 \\ \hline & ... \end{array} $$`;
+- For polynomial long division or complex fractions, use LaTeX environments for clarity.
+- Ensure all text is compassionate and encouraging.`;
 
 export class MathTutorService {
   private history: any[] = [];
@@ -26,60 +27,49 @@ export class MathTutorService {
     this.history = [];
   }
 
-  private getApiKey(): string | undefined {
-    // Check process.env (Netlify/Node) or window (Browser shim)
-    return (window.process?.env?.API_KEY) || (typeof process !== 'undefined' ? process.env.API_KEY : undefined);
-  }
-
   async processInput(text: string, imageBase64?: string): Promise<string> {
-    const apiKey = this.getApiKey();
-    
-    if (!apiKey) {
-      return "I'm currently unable to access my logic modules. It appears the API Key is missing. Please ensure the `API_KEY` is correctly set in your Netlify environment variables and the site is re-deployed.";
-    }
-
-    const ai = new GoogleGenAI({ apiKey });
+    // Always initialize a new instance to ensure the most current environment state
+    const ai = new GoogleGenAI({ apiKey: process.env.API_KEY || '' });
 
     try {
       const userParts: any[] = [];
       
       if (imageBase64) {
+        const base64Data = imageBase64.includes(',') ? imageBase64.split(',')[1] : imageBase64;
         userParts.push({
           inlineData: {
-            data: imageBase64.split(',')[1],
+            data: base64Data,
             mimeType: 'image/jpeg'
           }
         });
       }
       
-      userParts.push({ text: text || (imageBase64 ? "Please help me examine this mathematical problem." : "") });
+      const promptText = text || (imageBase64 ? "I've uploaded a photo of a math problem. Can you help me work through it?" : "I'm ready to learn.");
+      userParts.push({ text: promptText });
 
-      this.history.push({
-        role: 'user',
-        parts: userParts
-      });
+      // Add user turn to local history
+      const userTurn = { role: 'user', parts: userParts };
+      const conversationHistory = [...this.history, userTurn];
 
       const response = await ai.models.generateContent({
         model: 'gemini-3-pro-preview',
-        contents: this.history,
+        contents: conversationHistory,
         config: {
           systemInstruction: SYSTEM_INSTRUCTION,
-          thinkingConfig: { thinkingBudget: 32768 },
+          thinkingConfig: { thinkingBudget: 24000 },
         },
       });
 
       const responseText = response.text || "I am reflecting on the problem. Perhaps you could clarify your approach?";
 
-      this.history.push({
-        role: 'model',
-        parts: [{ text: responseText }]
-      });
+      // Update history with the confirmed turn
+      this.history.push(userTurn);
+      this.history.push({ role: 'model', parts: [{ text: responseText }] });
 
       return responseText;
     } catch (error: any) {
       console.error("Gemini API Error:", error);
-      this.history.pop();
-      return `I encountered a momentary lapse in my reasoning: ${error.message || 'Unknown error'}. Would you mind repeating your last thought?`;
+      return `I encountered a momentary lapse in my reasoning: ${error.message || 'Unexpected disruption'}. Would you mind sharing your last thought again?`;
     }
   }
 }
